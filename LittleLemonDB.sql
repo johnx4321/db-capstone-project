@@ -34,14 +34,15 @@ CREATE TABLE `Bookings` (
   `BookingID` int NOT NULL AUTO_INCREMENT,
   `BookingDate` date NOT NULL,
   `TableNumber` int NOT NULL,
-  `CustomerID` int NOT NULL,
+  `CustomerID` int DEFAULT NULL,
   `StaffID` int DEFAULT NULL,
   PRIMARY KEY (`BookingID`),
+  UNIQUE KEY `uq_bookings_date_table` (`BookingDate`,`TableNumber`),
   KEY `fk_bookings_customers_idx` (`CustomerID`),
   KEY `fk_bookings_staff_idx` (`StaffID`),
   CONSTRAINT `fk_bookings_customers` FOREIGN KEY (`CustomerID`) REFERENCES `Customers` (`CustomerID`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_bookings_staff` FOREIGN KEY (`StaffID`) REFERENCES `Staff` (`StaffID`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -50,6 +51,7 @@ CREATE TABLE `Bookings` (
 
 LOCK TABLES `Bookings` WRITE;
 /*!40000 ALTER TABLE `Bookings` DISABLE KEYS */;
+INSERT INTO `Bookings` VALUES (1,'2022-10-10',5,1,NULL),(2,'2022-11-12',3,3,NULL),(3,'2022-10-11',2,2,NULL),(4,'2022-10-13',2,1,NULL);
 /*!40000 ALTER TABLE `Bookings` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -239,6 +241,44 @@ UNLOCK TABLES;
 --
 -- Dumping routines for database 'LittleLemonDB'
 --
+/*!50003 DROP PROCEDURE IF EXISTS `AddValidBooking` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+DELIMITER ;;
+CREATE DEFINER=`root`@`localhost` PROCEDURE `AddValidBooking`(IN booking_date DATE, IN table_number INT)
+BEGIN
+  DECLARE is_booked BOOLEAN DEFAULT FALSE;
+  DECLARE CONTINUE HANDLER FOR 1062 SET is_booked = TRUE;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  START TRANSACTION;
+
+  INSERT INTO Bookings (BookingDate, TableNumber)
+  VALUES (booking_date, table_number);
+
+  IF is_booked THEN
+    ROLLBACK;
+    SELECT CONCAT('Table ', table_number, ' is already booked - booking cancelled') AS `Booking status`;
+  ELSE
+    COMMIT;
+    SELECT CONCAT('Table ', table_number, ' is booked for ', booking_date) AS `Booking status`;
+  END IF;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
 /*!50003 DROP PROCEDURE IF EXISTS `CancelOrder` */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -257,6 +297,33 @@ BEGIN
   ELSE
     SELECT CONCAT('Order ', COALESCE(cancel_id, 'NULL'), ' does not exist') AS Confirmation;
   END IF;
+END ;;
+DELIMITER ;
+/*!50003 SET sql_mode              = @saved_sql_mode */ ;
+/*!50003 SET character_set_client  = @saved_cs_client */ ;
+/*!50003 SET character_set_results = @saved_cs_results */ ;
+/*!50003 SET collation_connection  = @saved_col_connection */ ;
+/*!50003 DROP PROCEDURE IF EXISTS `CheckBooking` */;
+/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
+/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
+/*!50003 SET @saved_col_connection = @@collation_connection */ ;
+/*!50003 SET character_set_client  = utf8mb4 */ ;
+/*!50003 SET character_set_results = utf8mb4 */ ;
+/*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
+/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
+/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+DELIMITER ;;
+CREATE DEFINER=`root`@`localhost` PROCEDURE `CheckBooking`(IN booking_date DATE, IN table_number INT)
+BEGIN
+  DECLARE is_booked BOOLEAN;
+
+  SELECT EXISTS (
+    SELECT 1 FROM Bookings
+    WHERE BookingDate = booking_date AND TableNumber = table_number
+  ) INTO is_booked;
+
+  SELECT CONCAT('Table ', table_number,
+                IF(is_booked, ' is already booked', ' is available')) AS `Booking status`;
 END ;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -314,4 +381,4 @@ USE `LittleLemonDB`;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-28 13:55:44
+-- Dump completed on 2026-12-28 14:02:32
