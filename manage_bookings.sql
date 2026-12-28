@@ -53,3 +53,12 @@ CALL AddBooking(9, 3, '2022-12-30', 4);
 CALL UpdateBooking(9, '2022-12-17');
 SELECT BookingID, BookingDate, TableNumber, CustomerID FROM Bookings WHERE BookingID = 9;
 CALL CancelBooking(9);
+
+-- Manage a booking request: book the table if it is free on that date,
+-- otherwise decline. AddValidBooking (booking_procedures.sql) does the check.
+DROP PROCEDURE IF EXISTS ManageBooking;
+CREATE PROCEDURE ManageBooking(IN booking_date DATE, IN table_number INT)
+CALL AddValidBooking(booking_date, table_number);
+
+-- Declined: table 5 is already booked on this date.
+CALL ManageBooking('2022-10-10', 5);
